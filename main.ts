@@ -226,8 +226,8 @@ await runBot({
         const h = held.get(mint);
         if (!h || h.probe || h.exiting || h.adds >= 1 || now - h.lastAddSlot < 60) continue;
         const cost = Number(pos.cost_lamports) / SOL;
-        if (cost >= 0.32 || closeValue(state, mint) < cost * 1.05) continue; // add only into strength
-        const amount = Math.min(0.08, cap, 0.2 - cost, free - txFee);
+        if (cost >= 0.28 || closeValue(state, mint) < cost * 1.08) continue; // add only into strength
+        const amount = Math.min(0.14, cap, 0.3 - cost, free - txFee);
         if (amount < 0.02) continue;
         orders.push({ side: 'buy', mint, quote_lamports: BigInt(Math.floor(amount * SOL)), max_slippage_bps: 1500 });
         h.adds++; h.lastAddSlot = now; free -= amount + txFee; exposure += amount;
@@ -235,8 +235,8 @@ await runBot({
         const t = tapeOf(mint);
         if (held.has(mint) || t.entries >= 1 || now - t.lastExit < 1000) continue;
         if (state.committedPositionCount() + buysQueued() >= 3) continue; // keep 5th slot free
-        const amount = Math.min(0.05 + Math.min(net, 4) * 0.012, cap, free - txFee);
-        if (amount < 0.04) continue; // order cap too thin to matter / exit cleanly
+        const amount = Math.min(0.035 + Math.min(net, 4) * 0.006, cap, free - txFee);
+        if (amount < 0.03) continue; // order cap too thin to matter / exit cleanly
         orders.push({ side: 'buy', mint, quote_lamports: BigInt(Math.floor(amount * SOL)), max_slippage_bps: 1500 });
         held.set(mint, { opened: now, peak: 0, adds: 0, exiting: false, probe: false, lastAddSlot: now });
         t.entries++; free -= amount + txFee; exposure += amount;
