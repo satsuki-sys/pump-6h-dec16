@@ -67,8 +67,8 @@ interface Signal { ok: boolean; net: number }
 /** Momentum entry signal over the last 120 slots of a curve's tape. */
 const entrySignal = (t: Tape, now: number, realReserveSol: number): Signal => {
   const reject = (net = 0): Signal => ({ ok: false, net });
-  if (realReserveSol < 3 || realReserveSol > 70) return reject(); // illiquid trap / already ran
-  if (t.created === null || now - t.created < 300) return reject(); // fresh-curve dump zone
+  if (realReserveSol < 8 || realReserveSol > 60) return reject(); // illiquid trap / already ran
+  if (t.created === null || now - t.created < 800) return reject(); // fresh-curve dump zone
   let buySol = 0, sellSol = 0, buys = 0, netOld = 0, netNew = 0, recentSell = 0;
   let startPrice = -1, high = 0, last = 0;
   const byUser = new Map<string, number>();
@@ -84,15 +84,15 @@ const entrySignal = (t: Tape, now: number, realReserveSol: number): Signal => {
     last = tr.price;
   }
   const net = buySol - sellSol;
-  if (buys < 4 || byUser.size < 4 || net < 0.8) return reject(net);
-  if (sellSol > buySol * 0.45 || recentSell > 0.35) return reject(net);
+  if (buys < 8 || byUser.size < 7 || net < 1.8) return reject(net);
+  if (sellSol > buySol * 0.3 || recentSell > 0.2) return reject(net);
   if (netNew < netOld * 0.7) return reject(net); // inflow must not be collapsing
   if (startPrice <= 0 || high <= 0) return reject(net);
   const rise = last / startPrice - 1;
-  if (rise < 0.03 || rise > 0.9 || last < high * 0.92) return reject(net);
+  if (rise < 0.05 || rise > 0.5 || last < high * 0.92) return reject(net);
   let maxShare = 0;
   for (const v of byUser.values()) maxShare = Math.max(maxShare, v / buySol);
-  if (maxShare > 0.6) return reject(net); // one-wallet pump
+  if (maxShare > 0.45) return reject(net); // one-wallet pump
   return { ok: true, net };
 };
 
@@ -162,11 +162,11 @@ await runBot({
       const t = tapes.get(mint);
       const exit =
         h.probe ||
-        value <= cost * 0.82 || // stop-loss
-        (h.peak >= cost * 1.15 && value <= h.peak * 0.78) || // trailing stop
-        value >= cost * 2.6 || // take-profit
+        value <= cost * 0.86 || // stop-loss
+        (h.peak >= cost * 1.1 && value <= h.peak * 0.84) || // trailing stop
+        value >= cost * 2.0 || // take-profit
         (t !== undefined && now - h.opened > 120 && netFlow(t, now, 40) < -0.6 && value < cost * 1.1) || // fade
-        (now - h.opened > 2500 && value < cost * 1.25); // time stop unless clearly winning
+        (now - h.opened > 1500 && value < cost * 1.15); // time stop unless clearly winning
       if (exit) {
         orders.push({ side: 'sell', mint, token_amount: pos.token_amount, max_slippage_bps: 10000 });
         h.exiting = true;
@@ -204,7 +204,7 @@ await runBot({
     }
 
     // --- momentum entries and one add-on into strength ---
-    if (equity < 8.5) return orders; // drawdown brake: probes/exits only from here
+    if (equity < 9.2) return orders; // drawdown brake: probes/exits only from here
     const seen = new Set<Pubkey>();
     const candidates: { mint: Pubkey; net: number }[] = [];
     for (const e of batch.events) {
@@ -219,7 +219,7 @@ await runBot({
     candidates.sort((a, b) => b.net - a.net); // strongest inflow first
 
     for (const { mint, net } of candidates) {
-      if (orders.length >= maxOrders || free < 0.05 || exposure > 1.8) break;
+      if (orders.length >= maxOrders || free < 0.05 || exposure > 1.0) break;
       const cap = Number(state.maxBuyLamports(mint)) / SOL; // 1% of real reserve
       const pos = state.positions.get(mint);
       if (pos) {
@@ -227,16 +227,16 @@ await runBot({
         if (!h || h.probe || h.exiting || h.adds >= 1 || now - h.lastAddSlot < 60) continue;
         const cost = Number(pos.cost_lamports) / SOL;
         if (cost >= 0.32 || closeValue(state, mint) < cost * 1.05) continue; // add only into strength
-        const amount = Math.min(0.18, cap, 0.35 - cost, free - txFee);
+        const amount = Math.min(0.08, cap, 0.2 - cost, free - txFee);
         if (amount < 0.02) continue;
         orders.push({ side: 'buy', mint, quote_lamports: BigInt(Math.floor(amount * SOL)), max_slippage_bps: 1500 });
         h.adds++; h.lastAddSlot = now; free -= amount + txFee; exposure += amount;
       } else {
         const t = tapeOf(mint);
-        if (held.has(mint) || t.entries >= 2 || now - t.lastExit < 300) continue;
-        if (state.committedPositionCount() + buysQueued() >= 4) continue; // keep 5th slot free
-        const amount = Math.min(0.08 + Math.min(net, 3.5) * 0.02, cap, free - txFee);
-        if (amount < 0.03) continue; // order cap too thin to matter / exit cleanly
+        if (held.has(mint) || t.entries >= 1 || now - t.lastExit < 1000) continue;
+        if (state.committedPositionCount() + buysQueued() >= 3) continue; // keep 5th slot free
+        const amount = Math.min(0.05 + Math.min(net, 4) * 0.012, cap, free - txFee);
+        if (amount < 0.04) continue; // order cap too thin to matter / exit cleanly
         orders.push({ side: 'buy', mint, quote_lamports: BigInt(Math.floor(amount * SOL)), max_slippage_bps: 1500 });
         held.set(mint, { opened: now, peak: 0, adds: 0, exiting: false, probe: false, lastAddSlot: now });
         t.entries++; free -= amount + txFee; exposure += amount;
