@@ -162,11 +162,11 @@ await runBot({
       const t = tapes.get(mint);
       const exit =
         h.probe ||
-        value <= cost * 0.86 || // stop-loss
-        (h.peak >= cost * 1.1 && value <= h.peak * 0.84) || // trailing stop
-        value >= cost * 2.0 || // take-profit
-        (t !== undefined && now - h.opened > 120 && netFlow(t, now, 40) < -0.6 && value < cost * 1.1) || // fade
-        (now - h.opened > 1500 && value < cost * 1.15); // time stop unless clearly winning
+        value <= cost * 0.75 || // stop-loss
+        (h.peak >= cost * 1.2 && value <= h.peak * 0.7) || // trailing stop
+        value >= cost * 4.0 || // take-profit
+        (t !== undefined && now - h.opened > 120 && netFlow(t, now, 40) < -2.0 && value < cost * 1.1) || // fade
+        (now - h.opened > 4000 && value < cost * 1.1); // time stop unless clearly winning
       if (exit) {
         orders.push({ side: 'sell', mint, token_amount: pos.token_amount, max_slippage_bps: 10000 });
         h.exiting = true;
