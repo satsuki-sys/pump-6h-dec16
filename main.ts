@@ -67,8 +67,8 @@ interface Signal { ok: boolean; net: number }
 /** Momentum entry signal over the last 120 slots of a curve's tape. */
 const entrySignal = (t: Tape, now: number, realReserveSol: number): Signal => {
   const reject = (net = 0): Signal => ({ ok: false, net });
-  if (realReserveSol < 8 || realReserveSol > 60) return reject(); // illiquid trap / already ran
-  if (t.created === null || now - t.created < 800) return reject(); // fresh-curve dump zone
+  if (realReserveSol < 5 || realReserveSol > 50) return reject(); // illiquid trap / already ran
+  if (t.created === null || now - t.created < 200) return reject(); // fresh-curve dump zone
   let buySol = 0, sellSol = 0, buys = 0, netOld = 0, netNew = 0, recentSell = 0;
   let startPrice = -1, high = 0, last = 0;
   const byUser = new Map<string, number>();
@@ -84,12 +84,12 @@ const entrySignal = (t: Tape, now: number, realReserveSol: number): Signal => {
     last = tr.price;
   }
   const net = buySol - sellSol;
-  if (buys < 8 || byUser.size < 7 || net < 1.8) return reject(net);
+  if (buys < 6 || byUser.size < 5 || net < 1.2) return reject(net);
   if (sellSol > buySol * 0.3 || recentSell > 0.2) return reject(net);
   if (netNew < netOld * 0.7) return reject(net); // inflow must not be collapsing
   if (startPrice <= 0 || high <= 0) return reject(net);
   const rise = last / startPrice - 1;
-  if (rise < 0.05 || rise > 0.5 || last < high * 0.92) return reject(net);
+  if (rise < 0.04 || rise > 0.35 || last < high * 0.92) return reject(net);
   let maxShare = 0;
   for (const v of byUser.values()) maxShare = Math.max(maxShare, v / buySol);
   if (maxShare > 0.45) return reject(net); // one-wallet pump
@@ -162,11 +162,11 @@ await runBot({
       const t = tapes.get(mint);
       const exit =
         h.probe ||
-        value <= cost * 0.75 || // stop-loss
-        (h.peak >= cost * 1.2 && value <= h.peak * 0.7) || // trailing stop
-        value >= cost * 4.0 || // take-profit
-        (t !== undefined && now - h.opened > 120 && netFlow(t, now, 40) < -2.0 && value < cost * 1.1) || // fade
-        (now - h.opened > 4000 && value < cost * 1.1); // time stop unless clearly winning
+        value <= cost * 0.86 || // stop-loss
+        (h.peak >= cost * 1.1 && value <= h.peak * 0.84) || // trailing stop
+        value >= cost * 2.0 || // take-profit
+        (t !== undefined && now - h.opened > 120 && netFlow(t, now, 40) < -0.6 && value < cost * 1.1) || // fade
+        (now - h.opened > 1500 && value < cost * 1.15); // time stop unless clearly winning
       if (exit) {
         orders.push({ side: 'sell', mint, token_amount: pos.token_amount, max_slippage_bps: 10000 });
         h.exiting = true;
