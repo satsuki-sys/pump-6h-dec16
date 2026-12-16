@@ -9,15 +9,16 @@ Risk-managed momentum paper-trading bot for the make.fun pump.fun 6-hour replay
 
 ## Strategy
 
-- Never buys young (<300 slots) or thin (real reserve outside 3–70 SOL) curves — the
+- Never buys young (<200 slots) or thin (real reserve outside 5–50 SOL) curves — the
   bundled-launch dump zone.
 - Buys only broad, accelerating buy pressure over the last ~120 slots: net inflow
-  ≥0.8 SOL from ≥4 distinct buyers, no wallet over 60% of buy flow, sells under 45%
-  of buys, price up 3–90% and near its window high.
-- Small first buy (0.08–0.15 SOL, inside the 1%-of-reserve order cap), one add-on
-  only into a position already up ≥5%. Per-coin cap 0.35 SOL, total exposure cap
-  1.8 SOL, max 4 momentum positions, entries halt if marked equity drops under 8.5 SOL.
-- Exits: −18% stop-loss, 22% trailing stop armed after +15%, +160% take-profit,
+  ≥1.2 SOL from ≥5 distinct buyers, no wallet over 45% of buy flow, sells under 30%
+  of buys, price up 4–35% and near its window high.
+- Small first buy (~0.04–0.06 SOL, inside the 1%-of-reserve order cap), one add-on
+  (≤0.14 SOL) only into a position already up ≥8%. Per-coin cap 0.3 SOL, total
+  exposure cap 1.0 SOL, max 3 momentum positions, entries halt if marked equity
+  drops under 9.2 SOL.
+- Exits: −14% stop-loss, 16% trailing stop armed after +10%, +100% take-profit,
   net-outflow fade, and a time stop.
 - Guardrail pacing: tiny 0.02 SOL probes on liquid curves if distinct bought coins
   lag the pace toward 26 by hour 5 (guardrail: ≥20 coins, ≥0.01 SOL round trips).
